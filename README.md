@@ -4,14 +4,14 @@ Site institucional de **Vanessa Zillig**, psicóloga com atuação orientada pel
 
 ## Objetivo
 
-Criar presença digital profissional e facilitar o contato de potenciais pacientes por WhatsApp, com foco em psicoterapia individual online e presencial.
+Criar presença digital profissional e facilitar o contato de potenciais pacientes por WhatsApp, com foco em psicoterapia individual online.
 
 ## Estrutura
 
 - Hero com proposta de valor e CTA
 - Demandas clínicas atendidas
 - TCC e evidências científicas
-- Modalidades online e presencial
+- Psicoterapia por videoconferência
 - Atendimento em português e inglês
 - Como funciona o processo
 - Sobre Vanessa
@@ -42,7 +42,6 @@ O build gera a pasta `dist/`.
 
 ## Conteúdo pendente antes da publicação final
 
-- localização/região do atendimento presencial
 - revisão final da profissional sobre formação, experiência e escopo clínico
 
 ## GitHub Pages
