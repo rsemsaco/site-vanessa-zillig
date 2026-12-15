@@ -1,98 +1,51 @@
-const menuToggle = document.querySelector('.menu-toggle');
-const navigation = document.querySelector('.site-nav');
-
-if (menuToggle && navigation) {
-  const setMenu = (open) => {
-    menuToggle.setAttribute('aria-expanded', String(open));
-    menuToggle.setAttribute('aria-label', open ? 'Fechar menu' : 'Abrir menu');
-    navigation.classList.toggle('is-open', open);
-    document.body.classList.toggle('menu-open', open);
-  };
-
-  menuToggle.addEventListener('click', () => {
-    setMenu(menuToggle.getAttribute('aria-expanded') !== 'true');
-  });
-
-  navigation.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => setMenu(false));
-  });
-
-  window.addEventListener('resize', () => {
-    if (window.innerWidth > 980) setMenu(false);
-  });
-
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') setMenu(false);
-  });
-}
-
 const year = document.querySelector('#current-year');
 if (year) year.textContent = String(new Date().getFullYear());
 
 const ANALYTICS_CONSENT_KEY = 'vz_analytics_consent';
-const analyticsConfig = window.VZ_ANALYTICS_CONFIG || {};
-const measurementId = analyticsConfig.measurementId || '';
+const measurementId = window.VZ_ANALYTICS_CONFIG?.measurementId || '';
+const analyticsEnabled = ['https://vanessazillig.com', 'https://www.vanessazillig.com'].includes(location.origin)
+  && /^G-[A-Z0-9]+$/i.test(measurementId);
+const disableKey = `ga-disable-${measurementId}`;
+let sessionConsent = null;
 
-function isValidMeasurementId(value) {
-  return /^G-[A-Z0-9]+$/i.test(value);
+function getConsent() {
+  try {
+    return localStorage.getItem(ANALYTICS_CONSENT_KEY);
+  } catch {
+    return sessionConsent;
+  }
+}
+
+function setConsent(value) {
+  sessionConsent = value;
+  try {
+    if (value) localStorage.setItem(ANALYTICS_CONSENT_KEY, value);
+    else localStorage.removeItem(ANALYTICS_CONSENT_KEY);
+  } catch {
+    // Consent can still be honored for the current page when storage is unavailable.
+  }
+  window[disableKey] = value !== 'granted';
 }
 
 function loadAnalytics() {
-  if (!isValidMeasurementId(measurementId) || window.__vzAnalyticsLoaded) return;
+  if (!analyticsEnabled || getConsent() !== 'granted') return;
+  window[disableKey] = false;
+  if (window.__vzAnalyticsLoaded) return;
 
   window.__vzAnalyticsLoaded = true;
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(){ window.dataLayer.push(arguments); };
+  window.gtag = function gtag() { window.dataLayer.push(arguments); };
 
   const script = document.createElement('script');
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
   document.head.appendChild(script);
-
   window.gtag('js', new Date());
-  window.gtag('config', measurementId, {
-    anonymize_ip: true,
-    send_page_view: true
-  });
-}
-
-function trackWhatsAppLead(location) {
-  if (!window.gtag || localStorage.getItem(ANALYTICS_CONSENT_KEY) !== 'granted') return;
-
-  window.gtag('event', 'generate_lead', {
-    method: 'whatsapp',
-    cta_location: location
-  });
-}
-
-function labelWhatsAppCtas() {
-  document.querySelectorAll('[data-whatsapp]').forEach((link, index) => {
-    const location =
-      link.closest('.hero') ? 'hero' :
-      link.closest('.site-header') ? 'header' :
-      link.closest('.service-card') ? 'modalidade' :
-      link.closest('.cta-section') ? 'cta_final' :
-      link.classList.contains('floating-whatsapp') ? 'floating_mobile' :
-      link.closest('.site-footer') ? 'footer' :
-      `whatsapp_${index + 1}`;
-
-    link.addEventListener('click', () => trackWhatsAppLead(location));
-  });
-}
-
-function removeConsentBanner() {
-  document.querySelector('.analytics-consent')?.remove();
-}
-
-function setConsent(value) {
-  localStorage.setItem(ANALYTICS_CONSENT_KEY, value);
-  removeConsentBanner();
-  if (value === 'granted') loadAnalytics();
+  window.gtag('config', measurementId, { anonymize_ip: true, send_page_view: true });
 }
 
 function showConsentBanner() {
-  if (!isValidMeasurementId(measurementId)) return;
-  if (localStorage.getItem(ANALYTICS_CONSENT_KEY)) return;
+  if (getConsent() || document.querySelector('.analytics-consent')) return;
 
   const banner = document.createElement('aside');
   banner.className = 'analytics-consent';
@@ -107,22 +60,37 @@ function showConsentBanner() {
       </div>
     </div>`;
 
-  banner.querySelector('.analytics-consent__accept')?.addEventListener('click', () => setConsent('granted'));
-  banner.querySelector('.analytics-consent__decline')?.addEventListener('click', () => setConsent('denied'));
+  function saveChoice(value) {
+    setConsent(value);
+    banner.remove();
+    loadAnalytics();
+  }
+  banner.querySelector('.analytics-consent__accept').addEventListener('click', () => saveChoice('granted'));
+  banner.querySelector('.analytics-consent__decline').addEventListener('click', () => saveChoice('denied'));
   document.body.appendChild(banner);
 }
 
-function initAnalyticsConsent() {
-  const consent = localStorage.getItem(ANALYTICS_CONSENT_KEY);
-  if (consent === 'granted') loadAnalytics();
-  else if (!consent) showConsentBanner();
-
-  document.querySelector('#reset-analytics-consent')?.addEventListener('click', () => {
-    localStorage.removeItem(ANALYTICS_CONSENT_KEY);
-    window.__vzAnalyticsLoaded = false;
-    showConsentBanner();
+const reset = document.querySelector('#reset-analytics-consent');
+if (analyticsEnabled) {
+  loadAnalytics();
+  showConsentBanner();
+  document.querySelectorAll('[data-whatsapp]').forEach((link) => {
+    link.addEventListener('click', () => {
+      if (getConsent() === 'granted') {
+        window.gtag?.('event', 'generate_lead', {
+          method: 'whatsapp',
+          cta_location: link.dataset.whatsapp,
+        });
+      }
+    });
   });
+  reset?.addEventListener('click', () => {
+    setConsent(null);
+    showConsentBanner();
+    document.querySelector('.analytics-consent__accept')?.focus();
+  });
+} else if (reset) {
+  const message = document.createElement('p');
+  message.textContent = 'As métricas estão desativadas nesta prévia.';
+  reset.replaceWith(message);
 }
-
-labelWhatsAppCtas();
-initAnalyticsConsent();

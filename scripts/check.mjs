@@ -1,7 +1,7 @@
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 
 const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const styles = await readFile(new URL('../styles.css', import.meta.url), 'utf8');
+const styles = await readFile(new URL('../notebook.css', import.meta.url), 'utf8');
 const robots = await readFile(new URL('../robots.txt', import.meta.url), 'utf8');
 const sitemap = await readFile(new URL('../sitemap.xml', import.meta.url), 'utf8');
 const privacy = await readFile(new URL('../privacy.html', import.meta.url), 'utf8');
@@ -17,12 +17,9 @@ const checks = [
   ['whatsapp CTA', index.includes('wa.me/5511952305274')],
   ['linkedin', index.includes('linkedin.com/in/vanessa-zillig-19ab891a1')],
   ['privacy link', index.includes('./privacy.html')],
-  ['portrait image markup', index.includes('./assets/vanessa-zillig-portrait.png')],
+  ['optimized portrait', index.includes('./assets/vanessa-portrait.webp')],
   ['portrait alt text', index.includes('alt="Retrato profissional de Vanessa Zillig"')],
-  ['hero portrait class', index.includes('class="hero-photo"')],
-  ['about portrait class', index.includes('class="about-photo"')],
-  ['portrait appears twice', (index.match(/vanessa-zillig-portrait\.png/g) || []).length >= 2],
-  ['hero monogram removed', !index.includes('class="monogram-card"')],
+  ['notebook motion and controls', index.includes('./notebook.js') && index.includes('data-open-notebook')],
   ['reduced motion', styles.includes('prefers-reduced-motion')],
   ['mobile breakpoint', styles.includes('@media (max-width: 520px)')],
   ['robots sitemap', robots.includes('Sitemap:')],
@@ -36,6 +33,13 @@ const checks = [
   ['lead event tracking', (await readFile(new URL('../script.js', import.meta.url), 'utf8')).includes("'generate_lead'")],
   ['privacy analytics disclosure', privacy.includes('Google Analytics 4 (GA4)')]
 ];
+
+const localResources = Array.from(index.matchAll(/(?:src|href)="(\.\/[^"#]+)"/g), ([, path]) => path);
+for (const [, path] of styles.matchAll(/url\("(\.\/[^"]+)"\)/g)) localResources.push(path);
+for (const path of new Set(localResources)) {
+  const exists = await access(new URL(path, new URL('../', import.meta.url))).then(() => true, () => false);
+  checks.push([`local resource ${path}`, exists]);
+}
 
 const failed = checks.filter(([, ok]) => !ok);
 
